@@ -204,7 +204,26 @@ model Registration {
   companyName String   // nome da empresa/time inscrito
   responsible String?  // responsável
   contact     String?  // telefone/e-mail
+  gender      String?  // "masculino" | "feminino" (scripts/inscricao-categoria.sql)
   createdAt   DateTime @default(now())
+}
+
+// Histórico do elenco: quem jogou em cada temporada. Ao encerrar a temporada,
+// o elenco atual é copiado para cá (com o nome da modalidade daquele ano) e
+// sai da lista ativa. Sem ligação com Modality de propósito: renomear ou
+// apagar uma modalidade não mexe no histórico.
+// Criada à mão por scripts/inscricao-categoria.sql.
+model AthleteHistory {
+  id           String   @id @default(cuid())
+  season       Int
+  name         String
+  gender       String?
+  modalityName String
+  info         String?
+  contact      String?
+  createdAt    DateTime @default(now())
+
+  @@index([season])
 }
 
 // Datas do calendário, visíveis a todos (ex: 17/07 - Futsal)

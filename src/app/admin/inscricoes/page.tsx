@@ -2,7 +2,10 @@ import { Download, Link2, Mars, Venus } from "lucide-react";
 import { requireUserPage } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isInscricoesAbertas } from "@/lib/settings";
-import { clearElenco, clearEnrollments, toggleInscricoes } from "@/lib/actions";
+import { clearEnrollments, toggleInscricoes } from "@/lib/actions";
+import { normalizarNome, temporadasPorPessoa } from "@/lib/elenco";
+import { getTemporadaAtual } from "@/lib/settings";
+import Link from "next/link";
 import { temColunaGenero, temColunasEmail } from "@/lib/schema-check";
 import { fmtDataHora } from "@/lib/datas";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -22,7 +25,7 @@ export default async function AdminInscricoesPage({
 }) {
   await requireUserPage();
   const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
-  const [params, aberto, lidas, modalities, elencoCount] = await Promise.all([
+  const [params, aberto, lidas, modalities, veteranos, temporadaAtual] = await Promise.all([
     searchParams,
     isInscricoesAbertas(),
     prisma.enrollment.findMany({
@@ -30,7 +33,8 @@ export default async function AdminInscricoesPage({
       ...(comEmail || comGenero ? { omit: { email: !comEmail, gender: !comGenero } } : {}),
     }),
     prisma.modality.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
-    prisma.registration.count(),
+    temporadasPorPessoa(),
+    getTemporadaAtual(),
   ]);
   const enrollments = lidas as (typeof lidas[number] & { email?: string | null; gender?: string | null })[];
   const nomePorId = new Map(modalities.map((m) => [m.id, m.name]));
@@ -48,6 +52,7 @@ export default async function AdminInscricoesPage({
       .map((id, k) => ({ id, nome: nomePorId.get(id) ?? e.modalityNames.split(", ")[k] ?? "Modalidade removida" })),
     status: e.status,
     quando: fmtDataHora(e.createdAt),
+    jaJogou: veteranos.get(normalizarNome(e.name)) ?? [],
   }));
 
   // Painel: quantos interessados por modalidade (sem contar as recusadas)
@@ -72,7 +77,7 @@ export default async function AdminInscricoesPage({
   return (
     <div className="space-y-6">
       <AdminTopo
-        titulo="Inscrições Entre Empresas"
+        titulo={`Inscrições Entre Empresas ${temporadaAtual}`}
         descricao="Quem quer disputar cada modalidade. Aprove para colocar a pessoa no elenco."
       >
         <a href="/api/export/inscricoes" className="btn-primario">
@@ -227,12 +232,16 @@ export default async function AdminInscricoesPage({
         )}
       </div>
 
-      {/* Nova temporada: limpeza para o próximo ano */}
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30">
-        <h2 className="font-semibold text-amber-800">Nova temporada</h2>
-        <p className="mt-1 text-sm text-amber-700">
-          Antes de reabrir as inscrições para o próximo ano, limpe os dados do ano anterior para não misturar quem
-          participou com quem ainda vai se inscrever. Baixe o Excel antes: esta ação não pode ser desfeita.
+      {/* Nova temporada */}
+      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+        <h2 className="font-semibold text-amber-800 dark:text-amber-200">Nova temporada</h2>
+        <p className="mt-1 text-sm text-amber-700 dark:text-amber-200/80">
+          O elenco de cada ano não se perde: em{" "}
+          <Link href="/admin/entre-empresas#temporada" className="font-semibold underline">
+            Gerenciar → Entre Empresas
+          </Link>{" "}
+          ele vai para o histórico e o novo começa do zero. Aqui dá para limpar só a fila de inscrições (baixe o Excel
+          antes: esta limpeza não pode ser desfeita).
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <form action={clearEnrollments}>
@@ -241,14 +250,6 @@ export default async function AdminInscricoesPage({
               className="manter-claro rounded-lg border border-amber-400 bg-white px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
             >
               Limpar fila de inscrições ({enrollments.length})
-            </ConfirmButton>
-          </form>
-          <form action={clearElenco}>
-            <ConfirmButton
-              message="Limpar TODO o elenco atual do Entre Empresas? Todos os atletas cadastrados nas modalidades serão removidos. Esta ação não pode ser desfeita."
-              className="manter-claro rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-            >
-              Limpar elenco atual ({elencoCount})
             </ConfirmButton>
           </form>
         </div>

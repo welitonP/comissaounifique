@@ -54,3 +54,35 @@ export async function temColunaGenero(): Promise<boolean> {
   }
   return generoOk;
 }
+
+// Mesma coluna no elenco (Registration.gender), do mesmo SQL.
+let generoElencoOk = false;
+
+export async function temColunaGeneroElenco(): Promise<boolean> {
+  if (generoElencoOk) return true;
+  try {
+    const r = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'Registration' AND column_name = 'gender'`;
+    generoElencoOk = (r[0]?.n ?? 0) === 1;
+  } catch {
+    generoElencoOk = false;
+  }
+  return generoElencoOk;
+}
+
+// Tabela do histórico do elenco (AthleteHistory, do mesmo SQL).
+let historicoOk = false;
+
+export async function temTabelaHistorico(): Promise<boolean> {
+  if (historicoOk) return true;
+  try {
+    const r = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM information_schema.tables
+      WHERE table_schema = current_schema() AND table_name = 'AthleteHistory'`;
+    historicoOk = (r[0]?.n ?? 0) === 1;
+  } catch {
+    historicoOk = false;
+  }
+  return historicoOk;
+}

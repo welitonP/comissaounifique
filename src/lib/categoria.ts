@@ -47,3 +47,23 @@ export function nomeSemCategoria(nome: string): string {
     .trim();
   return limpo || nome;
 }
+
+// Sexo de um atleta do elenco. Ordem: o que foi gravado; senão o rótulo que a
+// aprovação antiga colocava no começo da "Posição/Info" ("Feminino · ...");
+// senão a categoria da própria modalidade ("Futsal Masculino").
+export function generoDoAtleta(a: {
+  gender?: string | null;
+  responsible?: string | null;
+  modalidade: string;
+}): Genero | null {
+  const gravado = lerGenero(a.gender);
+  if (gravado) return gravado;
+  const rotulo = /^\s*(masculino|feminino)\b/i.exec(a.responsible ?? "");
+  if (rotulo) return rotulo[1].toLowerCase() as Genero;
+  return generoDaModalidade(a.modalidade);
+}
+
+// Tira o rótulo de sexo do começo da "Posição/Info" (ele agora tem campo próprio).
+export function infoSemGenero(info: string | null | undefined): string {
+  return (info ?? "").replace(/^\s*(masculino|feminino)\b\s*(·\s*)?/i, "").trim();
+}

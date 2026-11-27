@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Mail, Mars, MessageCircle, Search, Venus, X } from "lucide-react";
+import { Check, Mail, Mars, Medal, MessageCircle, Search, Venus, X } from "lucide-react";
 import { approveEnrollment, deleteEnrollment, rejectEnrollment } from "@/lib/actions";
 import ConfirmButton from "@/components/ConfirmButton";
 
@@ -14,6 +14,7 @@ export type InscricaoItem = {
   modalidades: { id: string; nome: string }[];
   status: string;
   quando: string;
+  jaJogou: number[]; // temporadas passadas em que a pessoa esteve no elenco
 };
 
 const SITUACOES = [
@@ -153,6 +154,14 @@ export default function InscricoesLista({
                         >
                           {i.genero === "feminino" ? <Venus size={11} /> : <Mars size={11} />}
                           {i.genero === "feminino" ? "Feminino" : "Masculino"}
+                        </span>
+                      )}
+                      {i.jaJogou.length > 0 && (
+                        <span
+                          title="Esteve no elenco nessas temporadas (histórico)"
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
+                        >
+                          <Medal size={11} /> Já jogou: {i.jaJogou.join(", ")}
                         </span>
                       )}
                       {i.status !== "pendente" && (

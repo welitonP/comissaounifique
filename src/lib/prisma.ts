@@ -12,6 +12,7 @@ const criar = () =>
       trainingSignup: { email: true },
       // gender: idem (scripts/inscricao-categoria.sql)
       enrollment: { email: true, gender: true },
+      registration: { gender: true },
     },
   });
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CalendarDays, ClipboardList, Lock, Mail, Mars, Share2, ShieldCheck, Trophy, Users, Venus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { isInscricoesAbertas } from "@/lib/settings";
+import { getTemporadaAtual, isInscricoesAbertas } from "@/lib/settings";
 import { createEnrollment } from "@/lib/actions";
 import SuccessCelebration from "@/components/SuccessCelebration";
 import PhoneInput from "@/components/form/PhoneInput";
@@ -59,7 +59,7 @@ export default async function InscricaoPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const [aberto, comEmail, comGenero, modalities, inscritos] = await Promise.all([
+  const [aberto, comEmail, comGenero, modalities, inscritos, temporada] = await Promise.all([
     isInscricoesAbertas(),
     temColunasEmail(),
     temColunaGenero(),
@@ -68,6 +68,7 @@ export default async function InscricaoPage({
       select: { id: true, name: true, description: true },
     }),
     prisma.enrollment.count({ where: { status: { in: ["pendente", "aprovada"] } } }),
+    getTemporadaAtual(),
   ]);
   const sucesso = params.sucesso === "1";
   const erro = typeof params.erro === "string" ? ERROS[params.erro] : undefined;
@@ -197,7 +198,7 @@ export default async function InscricaoPage({
             <span className="anim-respirar h-2 w-2 rounded-full bg-unifique-green" /> Inscrições abertas
           </p>
           <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl">
-            <span className="titulo-reflexo">Entre Empresas</span>
+            <span className="titulo-reflexo">Entre Empresas {temporada}</span>
           </h1>
           <p className="mt-2 max-w-md text-white/90">
             Escolha as modalidades que você quer disputar pela Unifique. Leva menos de 1 minuto.

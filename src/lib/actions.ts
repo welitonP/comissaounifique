@@ -14,8 +14,15 @@ import {
 } from "./auth";
 import { SESSION_COOKIE, createSessionToken } from "./session";
 import { notifyWebhook } from "./webhook";
-import { temColunasArquivoRegulamento, temColunasEmail, temColunaGenero } from "./schema-check";
-import { lerGenero, modalidadeServe, rotuloGenero } from "./categoria";
+import {
+  temColunasArquivoRegulamento,
+  temColunasEmail,
+  temColunaGenero,
+  temColunaGeneroElenco,
+  temTabelaHistorico,
+} from "./schema-check";
+import { getTemporadaAtual, lerTemporada, setTemporadaAtual } from "./settings";
+import { generoDoAtleta, lerGenero, modalidadeServe, rotuloGenero } from "./categoria";
 import { emailCorporativo } from "./email";
 import { dentroDoLimite } from "./limite";
 
@@ -587,17 +594,48 @@ export async function createRegistration(formData: FormData) {
   const companyName = String(formData.get("companyName") || "").trim();
   const responsible = String(formData.get("responsible") || "").trim();
   const contact = String(formData.get("contact") || "").trim();
+  const genero = lerGenero(formData.get("gender"));
   if (!modalityId || !companyName) return;
+  const comGenero = await temColunaGeneroElenco();
   await prisma.registration.create({
     data: {
       modalityId,
-      companyName,
-      responsible: responsible || null,
-      contact: contact || null,
+      companyName: companyName.slice(0, 120),
+      // Sem a coluna de sexo (SQL não rodado), o sexo vai no começo da
+      // Posição/Info, que é de onde a tela também sabe ler.
+      responsible:
+        [!comGenero && genero ? rotuloGenero(genero) : "", responsible].filter(Boolean).join(" · ").slice(0, 200) ||
+        null,
+      contact: contact.slice(0, 200) || null,
+      ...(comGenero ? { gender: genero } : {}),
     },
+    select: { id: true },
   });
   revalidatePath("/entre-empresas");
   revalidatePath("/admin/entre-empresas");
+}
+
+// Corrige o sexo de um atleta (todas as linhas dele no elenco atual).
+export async function definirGeneroAtleta(formData: FormData) {
+  await requireUser();
+  const ids = String(formData.get("ids") || "").split(",").filter(Boolean).slice(0, 50);
+  const genero = lerGenero(formData.get("gender"));
+  if (ids.length === 0 || !genero || !(await temColunaGeneroElenco())) return;
+  await prisma.registration.updateMany({ where: { id: { in: ids } }, data: { gender: genero } });
+  revalidatePath("/admin/entre-empresas");
+}
+
+// Ano da temporada que está sendo montada (aparece na inscrição e no elenco).
+export async function salvarTemporada(formData: FormData) {
+  await requireUser();
+  const ano = lerTemporada(formData.get("ano"));
+  if (!ano) redirect("/admin/entre-empresas?erro=ano");
+  await setTemporadaAtual(ano);
+  revalidatePath("/admin/entre-empresas");
+  revalidatePath("/admin/inscricoes");
+  revalidatePath("/inscricao");
+  revalidatePath("/entre-empresas");
+  redirect("/admin/entre-empresas?temporada=salva");
 }
 
 export async function deleteRegistration(formData: FormData) {
@@ -1026,9 +1064,12 @@ export async function approveEnrollment(formData: FormData) {
   if (!enr || enr.status !== "pendente") return;
 
   const ids = enr.modalityIds.split(",").filter(Boolean);
+  const comGeneroElenco = await temColunaGeneroElenco();
+  const genero = lerGenero(enr.gender);
   const responsible =
     [
-      enr.gender ? rotuloGenero(enr.gender) : "",
+      // Sexo tem coluna própria no elenco; sem ela, vai como rótulo na Posição/Info.
+      genero && !comGeneroElenco ? rotuloGenero(genero) : "",
       enr.birthDate ? `Nasc. ${enr.birthDate.split("-").reverse().join("/")}` : "",
       enr.sector || "",
       enr.shirtSize ? `Camisa ${enr.shirtSize}` : "",
@@ -1044,6 +1085,7 @@ export async function approveEnrollment(formData: FormData) {
       companyName: enr.name,
       responsible,
       contact: contato,
+      ...(comGeneroElenco ? { gender: genero } : {}),
     })),
   });
 
@@ -1076,14 +1118,46 @@ export async function clearEnrollments() {
   redirect("/admin/inscricoes?limpou=inscricoes");
 }
 
-// Nova temporada: limpa o elenco atual (todos os atletas do Entre Empresas).
-export async function clearElenco() {
+// Encerrar temporada: o elenco atual vai para o histórico (com o ano e o nome
+// da modalidade daquele ano) e a lista ativa fica livre para a próxima.
+// Nada é perdido: o histórico fica só para consulta da comissão.
+export async function arquivarElenco(formData: FormData) {
   await requireUser();
-  await prisma.registration.deleteMany({});
+  const ano = lerTemporada(formData.get("ano"));
+  if (!ano) redirect("/admin/entre-empresas?erro=ano#temporada");
+  if (!(await temTabelaHistorico())) redirect("/admin/entre-empresas?erro=sql#temporada");
+
+  const comGenero = await temColunaGeneroElenco();
+  const ativos = await prisma.registration.findMany({
+    include: { modality: { select: { name: true } } },
+    ...(comGenero ? { omit: { gender: false } } : {}),
+  });
+  if (ativos.length > 0) {
+    await prisma.$transaction([
+      prisma.athleteHistory.createMany({
+        data: ativos.map((r) => ({
+          season: ano,
+          name: r.companyName,
+          gender: generoDoAtleta({
+            gender: (r as typeof r & { gender?: string | null }).gender,
+            responsible: r.responsible,
+            modalidade: r.modality.name,
+          }),
+          modalityName: r.modality.name,
+          info: r.responsible,
+          contact: r.contact,
+        })),
+      }),
+      prisma.registration.deleteMany({ where: { id: { in: ativos.map((r) => r.id) } } }),
+    ]);
+  }
+  // Guardou a temporada atual (ou uma futura): a próxima passa a ser a atual.
+  if (ano >= (await getTemporadaAtual())) await setTemporadaAtual(ano + 1);
   revalidatePath("/entre-empresas");
   revalidatePath("/admin/entre-empresas");
   revalidatePath("/admin/inscricoes");
-  redirect("/admin/inscricoes?limpou=elenco");
+  revalidatePath("/inscricao");
+  redirect(`/admin/entre-empresas?arquivou=${ano}&n=${ativos.length}#temporada`);
 }
 
 // ===== Confirmação de presença (RSVP) =====
