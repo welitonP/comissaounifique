@@ -19,8 +19,10 @@ import {
   temColunasEmail,
   temColunaGenero,
   temColunaGeneroElenco,
+  temColunasTamanho,
   temTabelaHistorico,
 } from "./schema-check";
+import { lerTamanho, tamanhosDaInscricao, textoTamanhos } from "./tamanhos";
 import { getTemporadaAtual, lerTemporada, setTemporadaAtual } from "./settings";
 import { generoDoAtleta, lerGenero, modalidadeServe, rotuloGenero } from "./categoria";
 import { emailCorporativo } from "./email";
@@ -595,8 +597,10 @@ export async function createRegistration(formData: FormData) {
   const responsible = String(formData.get("responsible") || "").trim();
   const contact = String(formData.get("contact") || "").trim();
   const genero = lerGenero(formData.get("gender"));
+  const camisa = lerTamanho(formData.get("shirtSize"));
+  const short = lerTamanho(formData.get("shortsSize"));
   if (!modalityId || !companyName) return;
-  const comGenero = await temColunaGeneroElenco();
+  const [comGenero, comTamanho] = await Promise.all([temColunaGeneroElenco(), temColunasTamanho()]);
   await prisma.registration.create({
     data: {
       modalityId,
@@ -604,10 +608,17 @@ export async function createRegistration(formData: FormData) {
       // Sem a coluna de sexo (SQL não rodado), o sexo vai no começo da
       // Posição/Info, que é de onde a tela também sabe ler.
       responsible:
-        [!comGenero && genero ? rotuloGenero(genero) : "", responsible].filter(Boolean).join(" · ").slice(0, 200) ||
-        null,
+        [
+          !comGenero && genero ? rotuloGenero(genero) : "",
+          responsible,
+          comTamanho ? "" : textoTamanhos(camisa, short),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 200) || null,
       contact: contact.slice(0, 200) || null,
       ...(comGenero ? { gender: genero } : {}),
+      ...(comTamanho ? { shirtSize: camisa, shortsSize: short } : {}),
     },
     select: { id: true },
   });
@@ -959,17 +970,21 @@ export async function createEnrollment(formData: FormData) {
   if (!(await isInscricoesAbertas())) {
     redirect("/inscricao?erro=fechado");
   }
-  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
+  const [comEmail, comGenero, comTamanho] = await Promise.all([
+    temColunasEmail(),
+    temColunaGenero(),
+    temColunasTamanho(),
+  ]);
 
-  // Obrigatórios: nome, e-mail corporativo, categoria (masc/fem) e pelo menos
-  // uma modalidade. WhatsApp é opcional. Nascimento, setor e camisa ficaram
-  // para depois (a comissão pede para quem for confirmado), mas continuam
-  // aceitos se vierem.
+  // Obrigatórios: nome, e-mail corporativo, categoria (masc/fem), pelo menos
+  // uma modalidade e os tamanhos de camisa e short. WhatsApp é opcional.
+  // Nascimento e setor ficaram para depois, mas continuam aceitos se vierem.
   const name = String(formData.get("name") || "").trim().replace(/\s+/g, " ").slice(0, 100);
   const phone = String(formData.get("phone") || "").trim().slice(0, 30);
   const birthDate = String(formData.get("birthDate") || "").trim().slice(0, 10) || null;
   const sector = String(formData.get("sector") || "").trim().slice(0, 100) || null;
-  const shirtSize = String(formData.get("shirtSize") || "").trim().slice(0, 10) || null;
+  const camisa = lerTamanho(formData.get("shirtSize"));
+  const short = lerTamanho(formData.get("shortsSize"));
   const genero = lerGenero(formData.get("gender"));
   const modalityIds = [...new Set(formData.getAll("modalidades").map(String).filter(Boolean))].slice(0, 50);
 
@@ -978,6 +993,9 @@ export async function createEnrollment(formData: FormData) {
   }
   if (comGenero && !genero) {
     redirect("/inscricao?erro=categoria");
+  }
+  if (!camisa || !short) {
+    redirect("/inscricao?erro=tamanho");
   }
   const digitosFone = phone.replace(/\D/g, "");
   if (digitosFone.length > 0 && digitosFone.length < 10) {
@@ -1030,7 +1048,9 @@ export async function createEnrollment(formData: FormData) {
       ...(comEmail ? { email } : {}),
       ...(comGenero ? { gender: genero } : {}),
       sector,
-      shirtSize,
+      // Sem a coluna do short (SQL não rodado), os dois vão juntos no campo
+      // da camisa: "M · Short G".
+      ...(comTamanho ? { shirtSize: camisa, shortsSize: short } : { shirtSize: `${camisa} · Short ${short}` }),
       modalityIds: mods.map((m) => m.id).join(","),
       modalityNames: mods.map((m) => m.name).join(", "),
     },
@@ -1041,6 +1061,8 @@ export async function createEnrollment(formData: FormData) {
       email,
       categoria: genero,
       telefone: phone || null,
+      camisa,
+      short,
       modalidades: mods.map((m) => m.name),
     }),
   );
@@ -1055,16 +1077,24 @@ export async function approveEnrollment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
+  const [comEmail, comGenero, comTamanho] = await Promise.all([
+    temColunasEmail(),
+    temColunaGenero(),
+    temColunasTamanho(),
+  ]);
   const achada = await prisma.enrollment.findUnique({
     where: { id },
-    ...(comEmail || comGenero ? { omit: { email: !comEmail, gender: !comGenero } } : {}),
+    omit: { email: !comEmail, gender: !comGenero, shortsSize: !comTamanho },
   });
-  const enr = achada as (NonNullable<typeof achada> & { email?: string | null; gender?: string | null }) | null;
+  const enr = achada as
+    | (NonNullable<typeof achada> & { email?: string | null; gender?: string | null; shortsSize?: string | null })
+    | null;
   if (!enr || enr.status !== "pendente") return;
 
   const ids = enr.modalityIds.split(",").filter(Boolean);
   const comGeneroElenco = await temColunaGeneroElenco();
+  // Camisa e short: colunas próprias ou o formato junto "M · Short G".
+  const { camisa, short } = tamanhosDaInscricao(enr.shirtSize, enr.shortsSize);
   const genero = lerGenero(enr.gender);
   const responsible =
     [
@@ -1072,7 +1102,8 @@ export async function approveEnrollment(formData: FormData) {
       genero && !comGeneroElenco ? rotuloGenero(genero) : "",
       enr.birthDate ? `Nasc. ${enr.birthDate.split("-").reverse().join("/")}` : "",
       enr.sector || "",
-      enr.shirtSize ? `Camisa ${enr.shirtSize}` : "",
+      // Tamanhos têm coluna própria no elenco; sem ela, vão na Posição/Info.
+      comTamanho ? "" : textoTamanhos(camisa, short),
     ]
       .filter(Boolean)
       .join(" · ") || null;
@@ -1086,6 +1117,7 @@ export async function approveEnrollment(formData: FormData) {
       responsible,
       contact: contato,
       ...(comGeneroElenco ? { gender: genero } : {}),
+      ...(comTamanho ? { shirtSize: camisa, shortsSize: short } : {}),
     })),
   });
 
@@ -1127,11 +1159,16 @@ export async function arquivarElenco(formData: FormData) {
   if (!ano) redirect("/admin/entre-empresas?erro=ano#temporada");
   if (!(await temTabelaHistorico())) redirect("/admin/entre-empresas?erro=sql#temporada");
 
-  const comGenero = await temColunaGeneroElenco();
-  const ativos = await prisma.registration.findMany({
+  const [comGenero, comTamanho] = await Promise.all([temColunaGeneroElenco(), temColunasTamanho()]);
+  const ativos = (await prisma.registration.findMany({
     include: { modality: { select: { name: true } } },
-    ...(comGenero ? { omit: { gender: false } } : {}),
-  });
+    omit: { gender: !comGenero, shirtSize: !comTamanho, shortsSize: !comTamanho },
+  })) as (Awaited<ReturnType<typeof prisma.registration.findMany>>[number] & {
+    modality: { name: string };
+    gender?: string | null;
+    shirtSize?: string | null;
+    shortsSize?: string | null;
+  })[];
   if (ativos.length > 0) {
     await prisma.$transaction([
       prisma.athleteHistory.createMany({
@@ -1139,12 +1176,13 @@ export async function arquivarElenco(formData: FormData) {
           season: ano,
           name: r.companyName,
           gender: generoDoAtleta({
-            gender: (r as typeof r & { gender?: string | null }).gender,
+            gender: r.gender,
             responsible: r.responsible,
             modalidade: r.modality.name,
           }),
           modalityName: r.modality.name,
-          info: r.responsible,
+          // O histórico não tem coluna de tamanho: guarda junto da Posição/Info.
+          info: [r.responsible, textoTamanhos(r.shirtSize, r.shortsSize)].filter(Boolean).join(" · ") || null,
           contact: r.contact,
         })),
       }),

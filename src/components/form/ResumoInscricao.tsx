@@ -1,15 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mail, Mars, Phone, User, Venus } from "lucide-react";
+import { Mail, Mars, Phone, Shirt, User, Venus } from "lucide-react";
 
 // "Confira antes de enviar": lê o próprio formulário e mostra o que vai ser
-// enviado (nome, e-mail, categoria, WhatsApp e modalidades marcadas).
-type Dados = { nome: string; email: string; genero: string; fone: string; modalidades: string[] };
+// enviado (nome, e-mail, categoria, WhatsApp, tamanhos e modalidades marcadas).
+type Dados = {
+  nome: string;
+  email: string;
+  genero: string;
+  fone: string;
+  camisa: string;
+  short: string;
+  modalidades: string[];
+};
 
 export default function ResumoInscricao() {
   const ref = useRef<HTMLDivElement>(null);
-  const [d, setD] = useState<Dados>({ nome: "", email: "", genero: "", fone: "", modalidades: [] });
+  const [d, setD] = useState<Dados>({
+    nome: "",
+    email: "",
+    genero: "",
+    fone: "",
+    camisa: "",
+    short: "",
+    modalidades: [],
+  });
 
   useEffect(() => {
     const form = ref.current?.closest("form");
@@ -21,6 +37,8 @@ export default function ResumoInscricao() {
         email: v("email"),
         genero: form.querySelector<HTMLInputElement>('input[name="gender"]:checked')?.value ?? "",
         fone: v("phone"),
+        camisa: form.querySelector<HTMLInputElement>('input[name="shirtSize"]:checked')?.value ?? "",
+        short: form.querySelector<HTMLInputElement>('input[name="shortsSize"]:checked')?.value ?? "",
         modalidades: [...form.querySelectorAll<HTMLInputElement>('input[name="modalidades"]:checked')].map(
           (i) => i.dataset.nome || "",
         ),
@@ -66,6 +84,12 @@ export default function ResumoInscricao() {
             <span>{d.fone}</span>
           </p>
         )}
+        <p className={linha}>
+          <Shirt size={15} className="flex-none text-gray-400" />
+          <span>
+            Camisa <strong>{d.camisa || "?"}</strong> · Short <strong>{d.short || "?"}</strong>
+          </span>
+        </p>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {d.modalidades.length === 0 ? (

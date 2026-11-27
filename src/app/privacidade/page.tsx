@@ -36,9 +36,9 @@ export default function PrivacidadePage() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
             <li>
               <strong>Inscrições do Entre Empresas:</strong> nome, e-mail corporativo, categoria
-              (masculino ou feminino, para montar as equipes), WhatsApp (opcional) e modalidades de
-              interesse. Quem for confirmado na equipe pode ser chamado para informar dados como data de
-              nascimento e tamanho de camisa.
+              (masculino ou feminino, para montar as equipes), WhatsApp (opcional), modalidades de
+              interesse e tamanhos de camisa e short (para o pedido de uniformes). Quem for confirmado na
+              equipe pode ser chamado para informar outros dados, como data de nascimento.
             </li>
             <li>
               <strong>Inscrições em torneios e treinos:</strong> nome, e-mail corporativo e WhatsApp.

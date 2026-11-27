@@ -11,8 +11,9 @@ const criar = () =>
       tournamentSignup: { email: true },
       trainingSignup: { email: true },
       // gender: idem (scripts/inscricao-categoria.sql)
-      enrollment: { email: true, gender: true },
-      registration: { gender: true },
+      // shortsSize / shirtSize do elenco: idem (scripts/inscricao-tamanhos.sql)
+      enrollment: { email: true, gender: true, shortsSize: true },
+      registration: { gender: true, shirtSize: true, shortsSize: true },
     },
   });
 

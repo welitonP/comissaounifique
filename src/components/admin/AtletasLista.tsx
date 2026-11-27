@@ -7,6 +7,7 @@ import {
   LayoutList,
   Mars,
   Search,
+  Shirt,
   Users,
   Venus,
   X,
@@ -15,6 +16,7 @@ import { deleteRegistration, definirGeneroAtleta } from "@/lib/actions";
 import ConfirmButton from "@/components/ConfirmButton";
 import IconeEsporte from "@/components/IconeEsporte";
 import type { AtletaItem } from "@/lib/elenco";
+import { contarTamanhos } from "@/lib/tamanhos";
 
 function normalizar(s: string) {
   return s
@@ -47,6 +49,8 @@ type Pessoa = {
   genero: string | null;
   info: string;
   contato: string;
+  camisa: string | null;
+  short: string | null;
   temporadas: (number | "atual")[];
   linhas: AtletaItem[];
 };
@@ -101,12 +105,16 @@ export default function AtletasLista({
         genero: null,
         info: "",
         contato: "",
+        camisa: null,
+        short: null,
         temporadas: [],
         linhas: [],
       };
       p.genero ??= i.genero;
       p.info ||= i.info;
       p.contato ||= i.contato;
+      p.camisa ??= i.camisa;
+      p.short ??= i.short;
       if (!p.temporadas.includes(i.temporada)) p.temporadas.push(i.temporada);
       p.linhas.push(i);
       mapa.set(chave, p);
@@ -126,6 +134,10 @@ export default function AtletasLista({
   const nMasc = pessoas.filter((p) => p.genero === "masculino").length;
   const nFem = pessoas.filter((p) => p.genero === "feminino").length;
   const nSem = pessoas.length - nMasc - nFem;
+  // Pedido de uniformes do que está filtrado (uma peça por pessoa).
+  const camisas = contarTamanhos(pessoas.map((p) => p.camisa));
+  const shorts = contarTamanhos(pessoas.map((p) => p.short));
+  const semTamanho = pessoas.filter((p) => !p.camisa || !p.short).length;
 
   const excel = `/api/export/elenco?${new URLSearchParams({
     temporada: temp,
@@ -296,6 +308,38 @@ export default function AtletasLista({
         </div>
       </div>
 
+      {(camisas.length > 0 || shorts.length > 0) && (
+        <div className="cartao flex flex-wrap items-start gap-x-6 gap-y-2 text-sm" data-uniformes>
+          <p className="flex items-center gap-1.5 font-semibold text-gray-700 dark:text-gray-200">
+            <Shirt size={16} className="text-unifique-blue" /> Uniformes
+            {modAtiva ? ` · ${modAtiva}` : ""}
+          </p>
+          {(
+            [
+              ["Camisa", camisas],
+              ["Short", shorts],
+            ] as const
+          ).map(([rot, lista]) => (
+            <p key={rot} className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-500 dark:text-gray-400">{rot}:</span>
+              {lista.map((t) => (
+                <span
+                  key={t.tamanho}
+                  className="rounded-lg bg-gray-100 px-2 py-0.5 font-semibold tabular-nums text-gray-800 dark:bg-white/10 dark:text-gray-100"
+                >
+                  {t.tamanho} <span className="text-unifique-blue">{t.n}</span>
+                </span>
+              ))}
+            </p>
+          ))}
+          {semTamanho > 0 && (
+            <p className="text-xs text-gray-400">
+              {semTamanho} sem tamanho informado
+            </p>
+          )}
+        </div>
+      )}
+
       {filtrados.length === 0 ? (
         <p className="vazio">
           {daTemporada.length === 0
@@ -325,6 +369,12 @@ export default function AtletasLista({
                   {(p.info || p.contato) && (
                     <p className="mt-0.5 break-words text-xs text-gray-500 dark:text-gray-400">
                       {[p.info, p.contato].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                  {(p.camisa || p.short) && (
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                      <Shirt size={12} /> Camisa <strong className="text-gray-700 dark:text-gray-200">{p.camisa ?? "?"}</strong>{" "}
+                      · Short <strong className="text-gray-700 dark:text-gray-200">{p.short ?? "?"}</strong>
                     </p>
                   )}
                 </div>
@@ -434,6 +484,11 @@ export default function AtletasLista({
                       {temp === "todas" && (
                         <span className="text-[11px] text-gray-400">
                           {rotuloTemp(l.temporada)}
+                        </span>
+                      )}
+                      {(l.camisa || l.short) && (
+                        <span className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400" title="Camisa / Short">
+                          {l.camisa ?? "?"}/{l.short ?? "?"}
                         </span>
                       )}
                       <TagGenero g={l.genero} />

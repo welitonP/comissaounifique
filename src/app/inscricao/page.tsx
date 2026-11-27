@@ -12,6 +12,7 @@ import AnimatedCheck from "@/components/anim/AnimatedCheck";
 import RememberMe from "@/components/form/RememberMe";
 import EmailInput from "@/components/form/EmailInput";
 import ScrollIntoView from "@/components/form/ScrollIntoView";
+import TamanhosUniforme from "@/components/form/TamanhosUniforme";
 import ModalidadesInteresse, { type ModalidadeOpcao } from "@/components/form/ModalidadesInteresse";
 import ResumoInscricao from "@/components/form/ResumoInscricao";
 import ShareLink from "@/components/ShareLink";
@@ -45,6 +46,7 @@ const dica = "mt-1 block text-xs text-gray-500 dark:text-gray-400";
 const ERROS: Record<string, string> = {
   dados: "Faltou alguma informação. Confira o seu nome e marque pelo menos uma modalidade.",
   categoria: "Escolha a sua categoria: Masculino ou Feminino.",
+  tamanho: "Escolha o tamanho da camisa e do short.",
   whatsapp: "O WhatsApp precisa ter DDD, ex: (47) 99999-9999. Se preferir, deixe em branco.",
   fechado: "As inscrições foram encerradas.",
   "ja-inscrito":
@@ -227,7 +229,7 @@ export default async function InscricaoPage({
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
         <Etapas
-          titulos={["Seus dados", "Modalidades"]}
+          titulos={["Seus dados", "Modalidades", "Uniforme"]}
           etapas={[
             <div key="dados" className="space-y-5">
               <label className="block">
@@ -302,6 +304,7 @@ export default async function InscricaoPage({
               </div>
               <ModalidadesInteresse modalidades={opcoes} />
             </div>,
+            <TamanhosUniforme key="uniforme" />,
           ]}
           final={
             <>

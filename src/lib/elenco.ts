@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
-import { temColunaGeneroElenco, temTabelaHistorico } from "./schema-check";
+import { temColunaGeneroElenco, temColunasTamanho, temTabelaHistorico } from "./schema-check";
+import { lerTamanho, semTamanhos, tamanhosDoTexto, type Tamanho } from "./tamanhos";
 import { generoDoAtleta, infoSemGenero, type Genero } from "./categoria";
 
 // Uma linha do elenco: uma pessoa em uma modalidade, numa temporada.
@@ -13,6 +14,8 @@ export type AtletaItem = {
   ordem: number;
   info: string;
   contato: string;
+  camisa: Tamanho | null;
+  short: Tamanho | null;
   temporada: "atual" | number;
 };
 
@@ -35,29 +38,38 @@ export function normalizarNome(s: string): string {
 export async function carregarElenco({
   comHistoricoNaLista = true,
 } = {}): Promise<Elenco> {
-  const [comGenero, comHistorico] = await Promise.all([
+  const [comGenero, comHistorico, comTamanho] = await Promise.all([
     temColunaGeneroElenco(),
     temTabelaHistorico(),
+    temColunasTamanho(),
   ]);
 
-  const ativos = await prisma.registration.findMany({
+  const ativos = (await prisma.registration.findMany({
     include: { modality: { select: { name: true, order: true } } },
-    ...(comGenero ? { omit: { gender: false } } : {}),
-  });
+    omit: { gender: !comGenero, shirtSize: !comTamanho, shortsSize: !comTamanho },
+  })) as (Awaited<ReturnType<typeof prisma.registration.findMany>>[number] & {
+    modality: { name: string; order: number };
+    gender?: string | null;
+    shirtSize?: string | null;
+    shortsSize?: string | null;
+  })[];
   const itens: AtletaItem[] = ativos.map((r) => {
-    const gender = (r as typeof r & { gender?: string | null }).gender ?? null;
+    // Tamanhos: colunas próprias ou, antes do SQL, escritos na Posição/Info.
+    const doTexto = tamanhosDoTexto(r.responsible);
     return {
       id: r.id,
       nome: r.companyName,
       genero: generoDoAtleta({
-        gender,
+        gender: r.gender ?? null,
         responsible: r.responsible,
         modalidade: r.modality.name,
       }),
       modalidade: r.modality.name,
       ordem: r.modality.order,
-      info: infoSemGenero(r.responsible),
+      info: semTamanhos(infoSemGenero(r.responsible)),
       contato: r.contact ?? "",
+      camisa: lerTamanho(r.shirtSize) ?? doTexto.camisa,
+      short: lerTamanho(r.shortsSize) ?? doTexto.short,
       temporada: "atual" as const,
     };
   });
@@ -87,8 +99,10 @@ export async function carregarElenco({
           }),
           modalidade: h.modalityName,
           ordem: ordemPorNome.get(h.modalityName) ?? 999,
-          info: infoSemGenero(h.info),
+          info: semTamanhos(infoSemGenero(h.info)),
           contato: h.contact ?? "",
+          camisa: tamanhosDoTexto(h.info).camisa,
+          short: tamanhosDoTexto(h.info).short,
           temporada: h.season,
         });
       }

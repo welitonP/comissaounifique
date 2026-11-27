@@ -6,7 +6,8 @@ import { clearEnrollments, toggleInscricoes } from "@/lib/actions";
 import { normalizarNome, temporadasPorPessoa } from "@/lib/elenco";
 import { getTemporadaAtual } from "@/lib/settings";
 import Link from "next/link";
-import { temColunaGenero, temColunasEmail } from "@/lib/schema-check";
+import { temColunaGenero, temColunasEmail, temColunasTamanho } from "@/lib/schema-check";
+import { tamanhosDaInscricao } from "@/lib/tamanhos";
 import { fmtDataHora } from "@/lib/datas";
 import ConfirmButton from "@/components/ConfirmButton";
 import AdminTopo from "@/components/admin/AdminTopo";
@@ -24,19 +25,23 @@ export default async function AdminInscricoesPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   await requireUserPage();
-  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
+  const [comEmail, comGenero, comTamanho] = await Promise.all([
+    temColunasEmail(),
+    temColunaGenero(),
+    temColunasTamanho(),
+  ]);
   const [params, aberto, lidas, modalities, veteranos, temporadaAtual] = await Promise.all([
     searchParams,
     isInscricoesAbertas(),
     prisma.enrollment.findMany({
       orderBy: { createdAt: "desc" },
-      ...(comEmail || comGenero ? { omit: { email: !comEmail, gender: !comGenero } } : {}),
+      omit: { email: !comEmail, gender: !comGenero, shortsSize: !comTamanho },
     }),
     prisma.modality.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     temporadasPorPessoa(),
     getTemporadaAtual(),
   ]);
-  const enrollments = lidas as (typeof lidas[number] & { email?: string | null; gender?: string | null })[];
+  const enrollments = lidas as (typeof lidas[number] & { email?: string | null; gender?: string | null; shortsSize?: string | null })[];
   const nomePorId = new Map(modalities.map((m) => [m.id, m.name]));
 
   const itens: InscricaoItem[] = enrollments.map((e) => ({
@@ -45,6 +50,7 @@ export default async function AdminInscricoesPage({
     email: e.email ?? null,
     fone: e.phone || e.contact || null,
     genero: e.gender ?? null,
+    ...tamanhosDaInscricao(e.shirtSize, e.shortsSize),
     // nome atual da modalidade; se ela foi apagada, fica o nome guardado na inscrição
     modalidades: e.modalityIds
       .split(",")

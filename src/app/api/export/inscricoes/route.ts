@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { temColunaGenero, temColunasEmail } from "@/lib/schema-check";
+import { temColunaGenero, temColunasEmail, temColunasTamanho } from "@/lib/schema-check";
+import { tamanhosDaInscricao } from "@/lib/tamanhos";
 import { rotuloGenero } from "@/lib/categoria";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,11 @@ export async function GET(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
+  const [comEmail, comGenero, comTamanho] = await Promise.all([
+    temColunasEmail(),
+    temColunaGenero(),
+    temColunasTamanho(),
+  ]);
   const modalidade = req.nextUrl.searchParams.get("modalidade") || "";
   const categoria = req.nextUrl.searchParams.get("categoria") || "";
 
@@ -48,10 +53,10 @@ export async function GET(req: NextRequest) {
     prisma.enrollment.findMany({
       where: { status: { not: "recusada" } },
       orderBy: { createdAt: "asc" },
-      ...(comEmail || comGenero ? { omit: { email: !comEmail, gender: !comGenero } } : {}),
+      omit: { email: !comEmail, gender: !comGenero, shortsSize: !comTamanho },
     }),
   ]);
-  const inscricoes = (lidas as (typeof lidas[number] & { email?: string | null; gender?: string | null })[]).filter(
+  const inscricoes = (lidas as (typeof lidas[number] & { email?: string | null; gender?: string | null; shortsSize?: string | null })[]).filter(
     (e) =>
       (!modalidade || e.modalityIds.split(",").includes(modalidade)) &&
       (!categoria || e.gender === categoria),
@@ -62,6 +67,8 @@ export async function GET(req: NextRequest) {
     ...(comEmail ? ["E-mail"] : []),
     ...(comGenero ? ["Categoria"] : []),
     "WhatsApp",
+    "Camisa",
+    "Short",
     "Situação",
     "Inscrito em",
     "Modalidades",
@@ -69,11 +76,14 @@ export async function GET(req: NextRequest) {
   ];
   const rows = inscricoes.map((e) => {
     const ids = new Set(e.modalityIds.split(","));
+    const tam = tamanhosDaInscricao(e.shirtSize, e.shortsSize);
     return [
       cell(e.name),
       ...(comEmail ? [cell(e.email)] : []),
       ...(comGenero ? [cell(e.gender ? rotuloGenero(e.gender) : "")] : []),
       cell(e.phone || e.contact),
+      cell(tam.camisa),
+      cell(tam.short),
       cell(SITUACAO[e.status] ?? e.status),
       cell(dataPlanilha(e.createdAt)),
       cell(e.modalityNames),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Mail, Mars, Medal, MessageCircle, Search, Venus, X } from "lucide-react";
+import { Check, Mail, Mars, Medal, MessageCircle, Search, Shirt, Venus, X } from "lucide-react";
 import { approveEnrollment, deleteEnrollment, rejectEnrollment } from "@/lib/actions";
 import ConfirmButton from "@/components/ConfirmButton";
 
@@ -11,6 +11,8 @@ export type InscricaoItem = {
   email: string | null;
   fone: string | null;
   genero: string | null;
+  camisa: string | null;
+  short: string | null;
   modalidades: { id: string; nome: string }[];
   status: string;
   quando: string;
@@ -188,6 +190,12 @@ export default function InscricoesLista({
                         ) : (
                           <span>{i.fone}</span>
                         ))}
+                      {(i.camisa || i.short) && (
+                        <span className="inline-flex items-center gap-1">
+                          <Shirt size={13} /> Camisa <strong className="text-gray-700 dark:text-gray-200">{i.camisa ?? "?"}</strong> · Short{" "}
+                          <strong className="text-gray-700 dark:text-gray-200">{i.short ?? "?"}</strong>
+                        </span>
+                      )}
                     </p>
                   </div>
                   <span className="text-xs text-gray-400">{i.quando}</span>

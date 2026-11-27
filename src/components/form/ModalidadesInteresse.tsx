@@ -41,11 +41,21 @@ export default function ModalidadesInteresse({ modalidades }: { modalidades: Mod
         ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     };
+    // Em formulário com etapas: não deixa avançar sem marcar nada.
+    const etapa = ref.current?.closest("[data-etapa]");
+    const aoValidar = (e: Event) => {
+      if (!form.querySelector('input[name="modalidades"]:checked')) {
+        e.preventDefault();
+        setAviso(true);
+      }
+    };
     form.addEventListener("change", ler);
     form.addEventListener("submit", aoEnviar);
+    etapa?.addEventListener("validar-etapa", aoValidar);
     return () => {
       form.removeEventListener("change", ler);
       form.removeEventListener("submit", aoEnviar);
+      etapa?.removeEventListener("validar-etapa", aoValidar);
     };
   }, []);
 

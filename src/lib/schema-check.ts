@@ -86,3 +86,22 @@ export async function temTabelaHistorico(): Promise<boolean> {
   }
   return historicoOk;
 }
+
+// Tamanhos do uniforme: Enrollment.shortsSize, Registration.shirtSize e
+// Registration.shortsSize (scripts/inscricao-tamanhos.sql).
+let tamanhosOk = false;
+
+export async function temColunasTamanho(): Promise<boolean> {
+  if (tamanhosOk) return true;
+  try {
+    const r = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND ((table_name = 'Enrollment' AND column_name = 'shortsSize')
+          OR (table_name = 'Registration' AND column_name IN ('shirtSize', 'shortsSize')))`;
+    tamanhosOk = (r[0]?.n ?? 0) === 3;
+  } catch {
+    tamanhosOk = false;
+  }
+  return tamanhosOk;
+}

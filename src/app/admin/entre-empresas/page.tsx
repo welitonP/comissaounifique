@@ -16,6 +16,7 @@ import BotaoApagar from "@/components/admin/BotaoApagar";
 import Campo from "@/components/admin/Campo";
 import ConfirmButton from "@/components/ConfirmButton";
 import IconeEsporte from "@/components/IconeEsporte";
+import { TAMANHOS } from "@/lib/tamanhos";
 
 export const dynamic = "force-dynamic";
 
@@ -209,6 +210,22 @@ export default async function AdminEntreEmpresasPage({
                     <option value="">Sexo</option>
                     <option value="masculino">Masculino</option>
                     <option value="feminino">Feminino</option>
+                  </select>
+                  <select aria-label="Camisa" name="shirtSize" defaultValue="" className="campo-mini">
+                    <option value="">Camisa</option>
+                    {TAMANHOS.map((t) => (
+                      <option key={t} value={t}>
+                        Camisa {t}
+                      </option>
+                    ))}
+                  </select>
+                  <select aria-label="Short" name="shortsSize" defaultValue="" className="campo-mini">
+                    <option value="">Short</option>
+                    {TAMANHOS.map((t) => (
+                      <option key={t} value={t}>
+                        Short {t}
+                      </option>
+                    ))}
                   </select>
                   <input
                     aria-label="Posição/Função"

@@ -38,8 +38,11 @@ export default function Etapas({
     if (etapa) {
       const campos = Array.from(etapa.querySelectorAll<HTMLInputElement>("input, select, textarea"));
       const invalido = campos.find((c) => !c.checkValidity());
-      if (invalido) {
-        invalido.reportValidity();
+      // Componentes da etapa podem ter regra própria (ex: marcar ao menos uma
+      // modalidade): ouvem "validar-etapa" e cancelam o evento se faltar algo.
+      const recusou = !invalido && !etapa.dispatchEvent(new Event("validar-etapa", { cancelable: true }));
+      if (invalido || recusou) {
+        invalido?.reportValidity();
         etapa.classList.remove("tremer");
         void etapa.offsetWidth; // reinicia a animação
         etapa.classList.add("tremer");
@@ -104,6 +107,7 @@ export default function Etapas({
             ref={(el) => {
               refs.current[i] = el;
             }}
+            data-etapa={i}
             hidden={i !== atual}
             className={i === atual ? (direcao === "frente" ? "etapa-da-direita" : "etapa-da-esquerda") : ""}
           >
@@ -134,6 +138,15 @@ export default function Etapas({
             className="group w-full rounded-xl bg-unifique py-3.5 font-display text-lg font-semibold text-white shadow transition hover:bg-unifique-dark"
           >
             Continuar <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+          </button>
+        )}
+        {!ultima && atual > 0 && (
+          <button
+            type="button"
+            onClick={() => irPara(atual - 1)}
+            className="mt-1 w-full py-2 text-sm font-semibold text-gray-500 hover:text-unifique"
+          >
+            ← Voltar
           </button>
         )}
       </div>

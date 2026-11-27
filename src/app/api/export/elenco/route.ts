@@ -71,6 +71,8 @@ export async function GET(req: NextRequest) {
     "Modalidade",
     "Posição / Info",
     "Contato",
+    "Camisa",
+    "Short",
     "Temporada",
   ];
   const rows = linhas.map((i) => [
@@ -79,6 +81,8 @@ export async function GET(req: NextRequest) {
     cell(i.modalidade),
     cell(i.info),
     cell(i.contato),
+    cell(i.camisa),
+    cell(i.short),
     cell(i.temporada === "atual" ? temporadaAtual : i.temporada),
   ]);
 

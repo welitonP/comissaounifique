@@ -111,7 +111,8 @@ model Enrollment {
   email         String? // e-mail corporativo (visível só para a comissão)
   gender        String? // "masculino" | "feminino" (para montar as equipes)
   sector        String? // legado (não usado nos novos formulários)
-  shirtSize     String? // legado
+  shirtSize     String? // tamanho da camisa (PP a XGG)
+  shortsSize    String? // tamanho do short (scripts/inscricao-tamanhos.sql)
   contact       String? // legado
   modalityIds   String // ids das modalidades escolhidas (CSV)
   modalityNames String // nomes (snapshot) para exibição (CSV)
@@ -205,6 +206,8 @@ model Registration {
   responsible String?  // responsável
   contact     String?  // telefone/e-mail
   gender      String?  // "masculino" | "feminino" (scripts/inscricao-categoria.sql)
+  shirtSize   String?  // tamanho da camisa (scripts/inscricao-tamanhos.sql)
+  shortsSize  String?  // tamanho do short (idem)
   createdAt   DateTime @default(now())
 }
 
