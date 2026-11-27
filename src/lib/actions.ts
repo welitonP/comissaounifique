@@ -14,7 +14,8 @@ import {
 } from "./auth";
 import { SESSION_COOKIE, createSessionToken } from "./session";
 import { notifyWebhook } from "./webhook";
-import { temColunasArquivoRegulamento, temColunasEmail } from "./schema-check";
+import { temColunasArquivoRegulamento, temColunasEmail, temColunaGenero } from "./schema-check";
+import { lerGenero, modalidadeServe, rotuloGenero } from "./categoria";
 import { emailCorporativo } from "./email";
 import { dentroDoLimite } from "./limite";
 
@@ -504,7 +505,7 @@ export async function votePoll(formData: FormData) {
   // O cookie barra o voto repetido no mesmo navegador. Para quem limpa os
   // cookies ou usa robô, há um teto de votos por hora vindos do mesmo lugar
   // (folgado, porque o Wi-Fi da empresa inteira sai com um IP só).
-  if (!(await dentroDoLimite(`voto:${pollId}`, 40, 3600))) {
+  if (!(await dentroDoLimite(`voto:${pollId}`, 200, 3600))) {
     redirect(`/enquetes?erro=limite&p=${encodeURIComponent(pollId)}`);
   }
 
@@ -920,47 +921,63 @@ export async function createEnrollment(formData: FormData) {
   if (!(await isInscricoesAbertas())) {
     redirect("/inscricao?erro=fechado");
   }
-  const name = String(formData.get("name") || "").trim().slice(0, 100);
-  const birthDate = String(formData.get("birthDate") || "").trim().slice(0, 10);
-  const phone = String(formData.get("phone") || "").trim().slice(0, 30);
-  const sector = String(formData.get("sector") || "").trim().slice(0, 100);
-  const shirtSize = String(formData.get("shirtSize") || "").trim().slice(0, 10);
-  const modalityIds = formData.getAll("modalidades").map(String).filter(Boolean);
+  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
 
-  // Nome, nascimento, telefone, setor e camisa são obrigatórios.
-  if (!name || !birthDate || !phone || !sector || !shirtSize || modalityIds.length === 0) {
+  // Obrigatórios: nome, e-mail corporativo, categoria (masc/fem) e pelo menos
+  // uma modalidade. WhatsApp é opcional. Nascimento, setor e camisa ficaram
+  // para depois (a comissão pede para quem for confirmado), mas continuam
+  // aceitos se vierem.
+  const name = String(formData.get("name") || "").trim().replace(/\s+/g, " ").slice(0, 100);
+  const phone = String(formData.get("phone") || "").trim().slice(0, 30);
+  const birthDate = String(formData.get("birthDate") || "").trim().slice(0, 10) || null;
+  const sector = String(formData.get("sector") || "").trim().slice(0, 100) || null;
+  const shirtSize = String(formData.get("shirtSize") || "").trim().slice(0, 10) || null;
+  const genero = lerGenero(formData.get("gender"));
+  const modalityIds = [...new Set(formData.getAll("modalidades").map(String).filter(Boolean))].slice(0, 50);
+
+  if (name.length < 3 || modalityIds.length === 0) {
     redirect("/inscricao?erro=dados");
   }
+  if (comGenero && !genero) {
+    redirect("/inscricao?erro=categoria");
+  }
+  const digitosFone = phone.replace(/\D/g, "");
+  if (digitosFone.length > 0 && digitosFone.length < 10) {
+    redirect("/inscricao?erro=whatsapp");
+  }
   // E-mail corporativo obrigatório (quando as colunas já existem no banco).
-  const comEmail = await temColunasEmail();
   const email = comEmail ? emailCorporativo(String(formData.get("email") || "")) : null;
   if (comEmail && !email) {
     redirect("/inscricao?erro=email");
   }
-  if (!(await dentroDoLimite("inscricao-atleta", 10, 3600))) {
+  if (!(await dentroDoLimite("inscricao-atleta", 200, 3600))) {
     redirect("/inscricao?erro=limite");
   }
 
-  const mods = await prisma.modality.findMany({
+  const encontradas = await prisma.modality.findMany({
     where: { id: { in: modalityIds } },
+    orderBy: [{ order: "asc" }, { name: "asc" }],
     select: { id: true, name: true },
   });
+  // Só as modalidades da categoria da pessoa (ou mistas). O navegador já
+  // esconde as outras; aqui é a garantia.
+  const mods = encontradas.filter((m) => modalidadeServe(m.name, genero));
   if (mods.length === 0) {
     redirect("/inscricao?erro=dados");
   }
 
-  // Evita inscrição repetida: mesmo WhatsApp ou e-mail com inscrição ainda aguardando análise.
+  // Uma inscrição por pessoa: mesmo e-mail ou WhatsApp já em análise ou aprovado.
   const normFone = (f: string) => {
     const d = f.replace(/\D/g, "");
     return d.length > 11 && d.startsWith("55") ? d.slice(2) : d;
   };
   const digitos = normFone(phone);
-  const pendentes: { phone: string | null; email?: string | null }[] = await prisma.enrollment.findMany({
-    where: { status: "pendente" },
+  const existentes: { phone: string | null; email?: string | null }[] = await prisma.enrollment.findMany({
+    where: { status: { in: ["pendente", "aprovada"] } },
     select: { phone: true, ...(comEmail ? { email: true } : {}) },
   });
   if (
-    pendentes.some(
+    existentes.some(
       (e) => (digitos.length >= 10 && normFone(e.phone ?? "") === digitos) || (email && e.email === email),
     )
   ) {
@@ -971,33 +988,47 @@ export async function createEnrollment(formData: FormData) {
     data: {
       name,
       birthDate,
-      phone,
+      phone: phone || null,
       ...(comEmail ? { email } : {}),
+      ...(comGenero ? { gender: genero } : {}),
       sector,
       shirtSize,
       modalityIds: mods.map((m) => m.id).join(","),
       modalityNames: mods.map((m) => m.name).join(", "),
     },
   });
+  after(() =>
+    notifyWebhook("entre-empresas.inscricao", {
+      nome: name,
+      email,
+      categoria: genero,
+      telefone: phone || null,
+      modalidades: mods.map((m) => m.name),
+    }),
+  );
   revalidatePath("/admin/inscricoes");
-  redirect("/inscricao?sucesso=1");
+  revalidatePath("/inscricao");
+  // As modalidades escolhidas vão no endereço só para a tela de sucesso listar
+  // os nomes (são ids de modalidade, informação pública).
+  redirect(`/inscricao?sucesso=1&m=${mods.map((m) => m.id).join(",")}`);
 }
 
 export async function approveEnrollment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  const comEmail = await temColunasEmail();
+  const [comEmail, comGenero] = await Promise.all([temColunasEmail(), temColunaGenero()]);
   const achada = await prisma.enrollment.findUnique({
     where: { id },
-    ...(comEmail ? { omit: { email: false } } : {}),
+    ...(comEmail || comGenero ? { omit: { email: !comEmail, gender: !comGenero } } : {}),
   });
-  const enr = achada as (NonNullable<typeof achada> & { email?: string | null }) | null;
+  const enr = achada as (NonNullable<typeof achada> & { email?: string | null; gender?: string | null }) | null;
   if (!enr || enr.status !== "pendente") return;
 
   const ids = enr.modalityIds.split(",").filter(Boolean);
   const responsible =
     [
+      enr.gender ? rotuloGenero(enr.gender) : "",
       enr.birthDate ? `Nasc. ${enr.birthDate.split("-").reverse().join("/")}` : "",
       enr.sector || "",
       enr.shirtSize ? `Camisa ${enr.shirtSize}` : "",
@@ -1075,7 +1106,7 @@ export async function createRsvp(formData: FormData) {
   if (done.includes(eventId)) {
     redirect(`/calendario?rsvp=ja#dia`);
   }
-  if (!(await dentroDoLimite("presenca", 20, 3600))) {
+  if (!(await dentroDoLimite("presenca", 100, 3600))) {
     redirect("/calendario?rsvp=limite");
   }
 
@@ -1453,7 +1484,7 @@ export async function createTournamentSignup(formData: FormData) {
   if (comEmail && !email) {
     redirect(`${back}?erro=email`);
   }
-  if (!(await dentroDoLimite("inscricao-torneio", 20, 3600))) {
+  if (!(await dentroDoLimite("inscricao-torneio", 100, 3600))) {
     redirect(`${back}?erro=limite`);
   }
 
@@ -1579,7 +1610,7 @@ export async function createTrainingSignup(formData: FormData) {
   if (!treino) {
     redirect("/treinos?erro=dados");
   }
-  if (!(await dentroDoLimite("inscricao-treino", 20, 3600))) {
+  if (!(await dentroDoLimite("inscricao-treino", 100, 3600))) {
     redirect(`/treinos?erro=limite&t=${trainingId}`);
   }
 

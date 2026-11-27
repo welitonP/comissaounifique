@@ -35,8 +35,10 @@ export default function PrivacidadePage() {
           <h2 className="font-display text-lg font-bold text-unifique">2. Dados que coletamos</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
             <li>
-              <strong>Inscrições de atletas:</strong> nome, e-mail corporativo, data de nascimento,
-              WhatsApp, setor, tamanho de camisa e modalidades escolhidas.
+              <strong>Inscrições do Entre Empresas:</strong> nome, e-mail corporativo, categoria
+              (masculino ou feminino, para montar as equipes), WhatsApp (opcional) e modalidades de
+              interesse. Quem for confirmado na equipe pode ser chamado para informar dados como data de
+              nascimento e tamanho de camisa.
             </li>
             <li>
               <strong>Inscrições em torneios e treinos:</strong> nome, e-mail corporativo e WhatsApp.

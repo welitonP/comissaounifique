@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { isInscricoesAbertas } from "@/lib/settings";
+import { ClipboardList } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function EntreEmpresasPage() {
-  const [modalities, user] = await Promise.all([
+  const [modalities, user, inscricoesAbertas] = await Promise.all([
     prisma.modality.findMany({
       orderBy: [{ order: "asc" }, { name: "asc" }],
       include: { registrations: { orderBy: { companyName: "asc" } } },
     }),
     getCurrentUser(),
+    isInscricoesAbertas(),
   ]);
 
   // Atletas distintos (uma pessoa pode disputar várias modalidades).
@@ -36,12 +39,22 @@ export default async function EntreEmpresasPage() {
             atletas
           </div>
         </div>
-        <Link
-          href="/calendario"
-          className="mt-4 inline-block rounded bg-white/15 px-4 py-2 text-sm font-medium hover:bg-white/25"
-        >
-          Ver calendário de jogos →
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {inscricoesAbertas && (
+            <Link
+              href="/inscricao"
+              className="manter-claro btn-brilho inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-unifique shadow transition hover:scale-[1.02]"
+            >
+              <ClipboardList size={16} /> Quero me inscrever
+            </Link>
+          )}
+          <Link
+            href="/calendario"
+            className="inline-flex items-center rounded-xl bg-white/15 px-4 py-2.5 text-sm font-medium hover:bg-white/25"
+          >
+            Ver calendário de jogos →
+          </Link>
+        </div>
       </section>
 
       {modalities.length === 0 && (

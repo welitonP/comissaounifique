@@ -37,3 +37,20 @@ export async function temColunasEmail(): Promise<boolean> {
   }
   return emailOk;
 }
+
+// Coluna da categoria (masculino/feminino) da inscrição de atletas
+// (scripts/inscricao-categoria.sql).
+let generoOk = false;
+
+export async function temColunaGenero(): Promise<boolean> {
+  if (generoOk) return true;
+  try {
+    const r = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'Enrollment' AND column_name = 'gender'`;
+    generoOk = (r[0]?.n ?? 0) === 1;
+  } catch {
+    generoOk = false;
+  }
+  return generoOk;
+}

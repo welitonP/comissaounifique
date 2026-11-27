@@ -109,6 +109,7 @@ model Enrollment {
   birthDate     String? // data de nascimento (YYYY-MM-DD)
   phone         String? // telefone/WhatsApp
   email         String? // e-mail corporativo (visível só para a comissão)
+  gender        String? // "masculino" | "feminino" (para montar as equipes)
   sector        String? // legado (não usado nos novos formulários)
   shirtSize     String? // legado
   contact       String? // legado

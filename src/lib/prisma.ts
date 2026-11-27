@@ -10,7 +10,8 @@ const criar = () =>
     omit: {
       tournamentSignup: { email: true },
       trainingSignup: { email: true },
-      enrollment: { email: true },
+      // gender: idem (scripts/inscricao-categoria.sql)
+      enrollment: { email: true, gender: true },
     },
   });
 
