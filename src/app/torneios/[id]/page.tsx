@@ -338,14 +338,14 @@ export default async function TorneioDetalhePage({
             {perguntas.map((pergunta, i) => (
               <label key={i} className="block">
                 <span className={rotulo}>
-                  {pergunta} <span className="font-normal text-gray-400">(opcional)</span>
+                  {pergunta} <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span>
                 </span>
                 <input name={`q_${i}`} maxLength={200} className={campo} />
               </label>
             ))}
             <label className="block">
               <span className={rotulo}>
-                Observação <span className="font-normal text-gray-400">(opcional)</span>
+                Observação <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span>
               </span>
               <input name="note" maxLength={200} placeholder="Algo que a comissão precise saber" className={campo} />
             </label>

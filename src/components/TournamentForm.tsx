@@ -85,7 +85,7 @@ function CampoArquivoRegulamento({ atual }: { atual: string | null }) {
   return (
     <div>
       <label className={rotulo}>
-        Arquivo do regulamento <span className="font-normal text-gray-400">(opcional)</span>
+        Arquivo do regulamento <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span>
       </label>
       {atual && (
         <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
@@ -190,7 +190,7 @@ export default function TournamentForm({ tournament }: { tournament?: Tournament
           </div>
           <div>
             <label className="block">
-              <span className={rotulo}>Descrição <span className="font-normal text-gray-400">(opcional)</span></span>
+              <span className={rotulo}>Descrição <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></span>
               <textarea
                 name="description"
                 value={description}
@@ -264,7 +264,7 @@ export default function TournamentForm({ tournament }: { tournament?: Tournament
         <Secao icon={FileText} title="Regulamento" subtitle="Texto e/ou arquivo. Abre numa janela na página do torneio.">
           <div>
             <label className="block">
-              <span className={rotulo}>Texto do regulamento <span className="font-normal text-gray-400">(opcional)</span></span>
+              <span className={rotulo}>Texto do regulamento <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></span>
               <textarea
                 name="rules"
                 defaultValue={tournament?.rules ?? ""}

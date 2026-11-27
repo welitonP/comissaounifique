@@ -20,7 +20,7 @@ export default function AdminTopo({
     <header className="space-y-2">
       <Link
         href={voltar}
-        className="inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-unifique-blue hover:underline"
+        className="inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-unifique hover:underline dark:text-unifique-blue"
       >
         <ChevronLeft size={16} /> {voltarRotulo}
       </Link>

@@ -62,7 +62,7 @@ export default async function SugestoesPage({
         />
         <div>
           <label className="block">
-            <span className="rotulo">Seu nome <span className="font-normal text-gray-400">(opcional)</span></span>
+            <span className="rotulo">Seu nome <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></span>
             <input
               name="name"
               placeholder="Deixe em branco para enviar anonimamente"

@@ -653,7 +653,7 @@ export async function deleteRegistration(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  await prisma.registration.delete({ where: { id } });
+  await prisma.registration.deleteMany({ where: { id } });
   revalidatePath("/entre-empresas");
   revalidatePath("/admin/entre-empresas");
 }
@@ -1006,7 +1006,7 @@ export async function createEnrollment(formData: FormData) {
   if (comEmail && !email) {
     redirect("/inscricao?erro=email");
   }
-  if (!(await dentroDoLimite("inscricao-atleta", 200, 3600))) {
+  if (!(await dentroDoLimite("inscricao-atleta", 3000, 3600))) {
     redirect("/inscricao?erro=limite");
   }
 
@@ -1040,7 +1040,8 @@ export async function createEnrollment(formData: FormData) {
     redirect("/inscricao?erro=ja-inscrito");
   }
 
-  await prisma.enrollment.create({
+  const criada = await prisma.enrollment.create({
+    select: { id: true, createdAt: true },
     data: {
       name,
       birthDate,
@@ -1055,6 +1056,22 @@ export async function createEnrollment(formData: FormData) {
       modalityNames: mods.map((m) => m.name).join(", "),
     },
   });
+
+  // Duas inscrições da mesma pessoa chegando no mesmo instante (ex: dois
+  // aparelhos) passam juntas pela conferência acima. Depois de gravar, quem
+  // não for a primeira desfaz a sua: fica sempre só uma.
+  if (comEmail && email) {
+    const primeira = await prisma.enrollment.findFirst({
+      where: { email, status: { in: ["pendente", "aprovada"] } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (primeira && primeira.id !== criada.id) {
+      await prisma.enrollment.delete({ where: { id: criada.id }, select: { id: true } });
+      redirect("/inscricao?erro=ja-inscrito");
+    }
+  }
+
   after(() =>
     notifyWebhook("entre-empresas.inscricao", {
       nome: name,
@@ -1109,19 +1126,38 @@ export async function approveEnrollment(formData: FormData) {
       .join(" · ") || null;
   const contato = [enr.phone || enr.contact, enr.email].filter(Boolean).join(" · ") || null;
 
-  // Cria a inscrição no elenco de cada modalidade escolhida
-  await prisma.registration.createMany({
-    data: ids.map((modalityId) => ({
-      modalityId,
-      companyName: enr.name,
-      responsible,
-      contact: contato,
-      ...(comGeneroElenco ? { gender: genero } : {}),
-      ...(comTamanho ? { shirtSize: camisa, shortsSize: short } : {}),
-    })),
+  // Marca como aprovada só se ainda estiver pendente: dois cliques (ou dois
+  // membros aprovando ao mesmo tempo) não colocam a pessoa duas vezes no elenco.
+  const travou = await prisma.enrollment.updateMany({
+    where: { id, status: "pendente" },
+    data: { status: "aprovada" },
   });
+  if (travou.count === 0) return;
 
-  await prisma.enrollment.update({ where: { id }, data: { status: "aprovada" } });
+  // Modalidade apagada depois da inscrição não entra (e não quebra a aprovação).
+  const existentes = await prisma.modality.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  const validas = new Set(existentes.map((m) => m.id));
+
+  try {
+    // Cria a inscrição no elenco de cada modalidade escolhida
+    await prisma.registration.createMany({
+      data: ids
+        .filter((modalityId) => validas.has(modalityId))
+        .map((modalityId) => ({
+          modalityId,
+          companyName: enr.name,
+          responsible,
+          contact: contato,
+          ...(comGeneroElenco ? { gender: genero } : {}),
+          ...(comTamanho ? { shirtSize: camisa, shortsSize: short } : {}),
+        })),
+    });
+  } catch (e) {
+    // Não conseguiu colocar no elenco: volta para "em análise" para tentar de novo.
+    await prisma.enrollment.update({ where: { id }, data: { status: "pendente" } });
+    throw e;
+  }
+
   revalidatePath("/admin/inscricoes");
   revalidatePath("/entre-empresas");
 }
@@ -1130,7 +1166,8 @@ export async function rejectEnrollment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  await prisma.enrollment.update({ where: { id }, data: { status: "recusada" } });
+  // updateMany: se outra pessoa já apagou, não dá erro.
+  await prisma.enrollment.updateMany({ where: { id }, data: { status: "recusada" } });
   revalidatePath("/admin/inscricoes");
 }
 
@@ -1138,7 +1175,7 @@ export async function deleteEnrollment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  await prisma.enrollment.delete({ where: { id } });
+  await prisma.enrollment.deleteMany({ where: { id } });
   revalidatePath("/admin/inscricoes");
 }
 

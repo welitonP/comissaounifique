@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import MostrarMais from "@/components/admin/MostrarMais";
 import { Check, Mail, Mars, Medal, MessageCircle, Search, Shirt, Venus, X } from "lucide-react";
 import { approveEnrollment, deleteEnrollment, rejectEnrollment } from "@/lib/actions";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -52,6 +53,9 @@ export default function InscricoesLista({
   const [mod, setMod] = useState(modalidadeInicial);
   const [cat, setCat] = useState("todas");
   const [sit, setSit] = useState(itens.some((i) => i.status === "pendente") ? "pendente" : "todas");
+  const [limite, setLimite] = useState(50);
+  // Mudou o filtro: volta a mostrar só os primeiros.
+  useEffect(() => setLimite(50), [busca, mod, cat, sit]);
 
   const filtrados = useMemo(() => {
     const q = normalizar(busca.trim());
@@ -138,7 +142,7 @@ export default function InscricoesLista({
         <p className="vazio">Nenhuma inscrição com esses filtros.</p>
       ) : (
         <ul className="space-y-2.5">
-          {filtrados.map((i) => {
+          {filtrados.slice(0, limite).map((i) => {
             const wa = i.fone ? linkWhatsApp(i.fone) : null;
             return (
               <li key={i.id} data-inscricao className="cartao">
@@ -251,6 +255,7 @@ export default function InscricoesLista({
           })}
         </ul>
       )}
+      <MostrarMais mostrando={Math.min(limite, filtrados.length)} total={filtrados.length} onMais={() => setLimite((l) => l + 50)} />
     </section>
   );
 }

@@ -287,7 +287,7 @@ export default async function InscricaoPage({
 
               <label className="block">
                 <span className={rotulo}>
-                  WhatsApp <span className="font-normal text-gray-400">(opcional)</span>
+                  WhatsApp <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span>
                 </span>
                 <PhoneInput className={campo} required={false} />
                 <span className={dica}>Para a comissão te chamar no grupo da modalidade. Nunca aparece no site.</span>

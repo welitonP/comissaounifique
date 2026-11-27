@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import MostrarMais from "@/components/admin/MostrarMais";
 import {
   Download,
   History,
@@ -74,6 +75,8 @@ export default function AtletasLista({
   const [mod, setMod] = useState("");
   const [sexo, setSexo] = useState("");
   const [visao, setVisao] = useState<"pessoa" | "modalidade">("pessoa");
+  const [limite, setLimite] = useState(60);
+  useEffect(() => setLimite(60), [temp, busca, mod, sexo]);
 
   const daTemporada = useMemo(
     () => itens.filter((i) => temp === "todas" || String(i.temporada) === temp),
@@ -350,7 +353,7 @@ export default function AtletasLista({
         </p>
       ) : visao === "pessoa" ? (
         <ul className="grid gap-2 lg:grid-cols-2" data-visao="pessoa">
-          {pessoas.map((p) => (
+          {pessoas.slice(0, limite).map((p) => (
             <li key={p.chave} data-atleta className="cartao">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -448,6 +451,14 @@ export default function AtletasLista({
               </div>
             </li>
           ))}
+          <li className="lg:col-span-2">
+            <MostrarMais
+              mostrando={Math.min(limite, pessoas.length)}
+              total={pessoas.length}
+              passo={60}
+              onMais={() => setLimite((l) => l + 60)}
+            />
+          </li>
         </ul>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2" data-visao="modalidade">

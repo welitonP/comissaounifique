@@ -18,7 +18,7 @@ export default function Campo({
     <label className={`block ${className}`}>
       <span className="rotulo">
         {rotulo}
-        {opcional && <span className="font-normal text-gray-400"> (opcional)</span>}
+        {opcional && <span className="font-normal text-gray-500 dark:text-gray-400"> (opcional)</span>}
       </span>
       {children}
       {dica && <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{dica}</span>}

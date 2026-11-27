@@ -78,7 +78,7 @@ export default function PhotoField({
   const rotulo =
     label ?? (
       <>
-        Fotos <span className="font-normal text-gray-400">(opcional · até {max})</span>
+        Fotos <span className="font-normal text-gray-500 dark:text-gray-400">(opcional · até {max})</span>
       </>
     );
 
